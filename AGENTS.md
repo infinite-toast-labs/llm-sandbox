@@ -79,7 +79,7 @@ Follow this exact sequence for every deliverable:
 3. **Land onto `main`** and delete any temporary branch/worktree.
 4. **Push `main` to `origin`** so the macOS host, `llm-sandbox`, and `llm-sandbox-android` stay synchronized (for brand-new repos with no remote yet, follow Section 4).
 5. **Confirm clean landed state:** `git branch --show-current` is `main`, `git status --porcelain` is empty, and `HEAD == origin/main` (when a remote exists).
-6. **Build (and for Zstore: sign, inspect, publish, promote) the final deliverable artifact FROM that clean `main` commit**, stamped with the version and short git SHA.
+6. **Build & publish the final deliverable artifact FROM that clean `main` commit**, stamped with the version and short git SHA. **Always publish to Zstore automatically whenever applicable** (any Android app with a Zstore build/catalog or managed Zstore package) rather than stopping at an unsigned/local APK, unless the user explicitly says not to publish.
 
 ---
 
@@ -150,7 +150,9 @@ Threads opened under the `llm-sandbox` project typically run on the **macOS host
 
 ## 6. Zstore Publishing Rules (`llm-sandbox-android`)
 
-When the user asks to push or publish a build (draft, `canary`, or `stable`) to **Zstore**:
+**Default-publish rule:** Whenever you produce an Android app artifact for a Zstore-managed app (or any new Android app built in `llm-sandbox-android` unless the user explicitly opts out), **always sign, inspect, publish, and promote it to Zstore automatically** right after landing clean `main` and building the artifact — do not stop at an unsigned/local APK waiting to be asked. (Promote to `stable` by default unless the user specifically asks for `draft` or `canary`, noting in the release notes if device/UI testing was skipped.)
+
+Follow these exact rules for every Zstore publication:
 
 1. **Read Zstore's guardrails and publishing guide first** inside `llm-sandbox-android`:
    - `/home/gem/workspace/itl/zstore/AGENTS.md`
