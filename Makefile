@@ -373,12 +373,7 @@ zstore-status: scripts/zstore-connection.sh ## Check Zstore health, server sign-
 zstore-reconnect: scripts/zstore-connection.sh ## Renew an expired Zstore sign-in and check connectivity
 zstore-status zstore-reconnect:
 	@docker exec -i -u gem "$(ANDROID_CONTAINER)" bash -s -- $(@:zstore-%=%) < scripts/zstore-connection.sh
-	@host=$$(docker exec -u gem "$(ANDROID_CONTAINER)" cat /home/gem/.tailscale/https/dns-name.txt) && \
-		curl -fsS --max-time 15 --retry 2 --noproxy '*' \
-			--cacert "$(TAILSCALE_CERT_EXPORT_DIR)/$(ANDROID_CONTAINER)-root-ca.crt" \
-			"https://$$host/api/v1/diagnostics/client" -o /dev/null || { \
-			echo "The host could not reach Zstore. Check host Tailscale, DNS and the exported CA."; exit 1; }; \
-		echo "Zstore is reachable from the host over Tailscale."
+	@bash scripts/zstore-connection.sh host "$(ANDROID_CONTAINER)" "$(TAILSCALE_CERT_EXPORT_DIR)/$(ANDROID_CONTAINER)-root-ca.crt"
 
 setup-tailscale-android: ## Install/configure Tailscale + SSH in the Android container and provision direct HTTPS access
 	@$(MAKE) --no-print-directory setup-tailscale \

@@ -1,8 +1,31 @@
 #!/usr/bin/env bash
-# Run as gem in the Android container. Zstore has its own supervised daemon.
+# Check Zstore's supervised daemon as gem, then test it from a separate peer.
 set -euo pipefail
 
 fail() { echo "$*" >&2; exit 1; }
+diagnostics() {
+    curl -fsS --max-time 15 "$@" "https://$host/api/v1/diagnostics/client" |
+        jq -e '.data | .tailnetIdentityAccepted == true and .httpsRequiredOutsideLoopback == true
+            and .funnelSupported == false' >/dev/null
+}
+
+if [[ ${1:-} == host ]]; then
+    host=$(docker exec -u gem "$2" cat /home/gem/.tailscale/https/dns-name.txt)
+    [[ $host =~ ^llm-sandbox-android\.[a-z0-9-]+\.ts\.net$ ]] || fail "Unexpected Zstore certificate hostname."
+    args=(--noproxy '*' --cacert "$3")
+    if tailscale debug prefs 2>/dev/null | jq -e '.CorpDNS == false' >/dev/null; then
+        # Keep certificate verification and SNI even without a system MagicDNS resolver.
+        ip=$(tailscale status --json | jq -er --arg name "$host." '
+            .Peer[] | select(.DNSName == $name and .Online and (.Expired != true)) |
+            .TailscaleIPs[] | select(startswith("100."))') || fail "No active Zstore peer found."
+        echo "Host Tailscale DNS is disabled. Using the peer address for this check."
+        args+=(--resolve "$host:443:$ip")
+    fi
+    diagnostics "${args[@]}" || fail "Check host Tailscale, DNS and the exported CA."
+    echo "Zstore is reachable from the host over Tailscale."
+    exit 0
+fi
+
 [[ $(hostname) == llm-sandbox-android && $(id -un) == gem ]] || fail "Expected the Android sandbox as gem."
 [[ ${1:-} == status || ${1:-} == reconnect ]] || fail "Expected status or reconnect."
 
@@ -38,8 +61,6 @@ ts serve status --json | jq -e '
     ts serve status | grep -F '(tailnet only)' >/dev/null ||
     fail "Could not confirm private Tailscale forwarding to Zstore."
 
-curl -fsS --max-time 15 --noproxy '' --proxy socks5h://127.0.0.1:1055 \
-    --cacert "$HOME/.tailscale/https/ca.crt" "https://$host/api/v1/diagnostics/client" |
-    jq -e '.data | .tailnetIdentityAccepted == true and .httpsRequiredOutsideLoopback == true
-        and .funnelSupported == false' >/dev/null || fail "Private HTTPS diagnostics failed."
+diagnostics --noproxy '' --proxy socks5h://127.0.0.1:1055 \
+    --cacert "$HOME/.tailscale/https/ca.crt" || fail "Private HTTPS diagnostics failed."
 echo "Zstore private HTTPS diagnostics passed."
