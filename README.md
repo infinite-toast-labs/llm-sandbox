@@ -14,6 +14,19 @@ Use `make docker-rosetta` to run just this prerequisite; the existing
 `make android-docker-rosetta` command remains an alias. On non-macOS hosts,
 the prerequisite checks that the Docker daemon is already available.
 
+## Zstore connection
+
+If Zstore reports that it cannot reach the private server, run
+`make zstore-status` from the Mac with Tailscale connected. It checks the
+backend, the server's Tailscale sign-in, private forwarding, and the app's
+diagnostics endpoint from both the sandbox and the Mac.
+
+If the server needs to sign in, run `make zstore-reconnect`. Open the
+Tailscale link, confirm the server is `llm-sandbox-android`, and approve it
+in your existing tailnet. After the checks pass, tap **Run private connection
+test** in Zstore. Both commands use Zstore's dedicated Tailscale daemon and
+leave the containers running.
+
 ## Android Pixel 9 Pro in the browser
 
 The sibling `joystick-base` Android emulator is available as a direct,

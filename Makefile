@@ -65,7 +65,7 @@ EMULATOR_WEB_URL            ?= http://localhost:$(HOST_PORT)/emulator/
 export
 
 .PHONY: up start stop restart destroy clean backup status shell build logs help setup-tailscale setup-tailscale-openssh setup-tailscale-https tailscale-status setup-tailscale-android \
-	setup-tailscale-android-openssh setup-tailscale-https-android \
+	setup-tailscale-android-openssh setup-tailscale-https-android zstore-status zstore-reconnect \
 	clipboard-install clipboard-install-android \
 	tailscale-browser tailscale-browser-android \
 	android-build android-up android-start android-stop android-restart android-clean android-destroy android-backup \
@@ -368,6 +368,17 @@ tailscale-browser-android: $(TAILSCALE_BROWSER_TUNNEL) ## Open a browser-safe lo
 	echo "Raw http://$$TS_IP:8080 is not a secure browser context."; \
 	echo "Forwarding localhost:$(ANDROID_TAILSCALE_BROWSER_LOCAL_PORT) -> $$TS_IP:8080 over SSH."; \
 	'./$(TAILSCALE_BROWSER_TUNNEL)' "$$TS_IP" "$(ANDROID_TAILSCALE_BROWSER_LOCAL_PORT)" "$(CONTAINER_PORT)" "$(SHELL_USER)"
+
+zstore-status: scripts/zstore-connection.sh ## Check Zstore health, server sign-in and private HTTPS
+zstore-reconnect: scripts/zstore-connection.sh ## Renew an expired Zstore sign-in and check connectivity
+zstore-status zstore-reconnect:
+	@docker exec -i -u gem "$(ANDROID_CONTAINER)" bash -s -- $(@:zstore-%=%) < scripts/zstore-connection.sh
+	@host=$$(docker exec -u gem "$(ANDROID_CONTAINER)" cat /home/gem/.tailscale/https/dns-name.txt) && \
+		curl -fsS --max-time 15 --retry 2 --noproxy '*' \
+			--cacert "$(TAILSCALE_CERT_EXPORT_DIR)/$(ANDROID_CONTAINER)-root-ca.crt" \
+			"https://$$host/api/v1/diagnostics/client" -o /dev/null || { \
+			echo "The host could not reach Zstore. Check host Tailscale, DNS and the exported CA."; exit 1; }; \
+		echo "Zstore is reachable from the host over Tailscale."
 
 setup-tailscale-android: ## Install/configure Tailscale + SSH in the Android container and provision direct HTTPS access
 	@$(MAKE) --no-print-directory setup-tailscale \
